@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login Admin - Absensi Ekskul Coding</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+
+<body>
+    <div class="student-wrapper">
+        <div class="glass-card student-card fade-in">
+            <div class="student-header">
+                <div class="student-icon"><img src="/static/assets/logo.webp" alt="Logo Ekskul Coding"></div>
+                <h1 class="student-title">Admin Login</h1>
+                <p class="student-subtitle">Masuk ke Dashboard Admin</p>
+            </div>
+            <div id="error-message" class="error-message" style="display: none;"></div>
+            <form id="login-form">
+                <div class="form-group"><label class="form-label" for="username">Username</label><input type="text"
+                        class="form-input" id="username" name="username" placeholder="Masukkan username" required
+                        autocomplete="off"></div>
+                <div class="form-group"><label class="form-label" for="password">Password</label><input type="password"
+                        class="form-input" id="password" name="password" placeholder="Masukkan password" required
+                        autocomplete="off"></div><button type="submit" class="btn btn-primary" id="btn-login"
+                    style="width: 100%;">
+                    <div class="spinner" style="display: none; width: 20px; height: 20px; border-width: 2px;"></div>
+                    <span class="btn-text">Masuk Dashboard</span>
+                </button>
+            </form>
+            <p class="footer-text"><a href="/absen">← Kembali ke Halaman Absen</a></p>
+        </div>
+    </div>
+    <div id="lockout-overlay"
+        style="display: none; position: fixed; inset: 0; background: rgba(10, 10, 15, 0.95); z-index: 2000; align-items: center; justify-content: center;">
+        <div style="text-align: center; padding: 2rem;">
+            <div
+                style="width: 100px; height: 100px; margin: 0 auto 1.5rem; background: rgba(239, 68, 68, 0.1); border: 2px solid var(--error-color); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round" style="color: var(--error-color);">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+            </div>
+            <h2 style="color: var(--error-color); margin-bottom: 1rem; font-size: 1.5rem;">Login Diblokir</h2>
+            <p style="color: var(--text-secondary); margin-bottom: 1.5rem;">Terlalu banyak percobaan login gagal.</p>
+            <div
+                style="background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-color); border-radius: 12px; padding: 1.5rem; margin-bottom: 1rem;">
+                <p style="color: var(--text-muted); font-size: 0.875rem; margin-bottom: 0.5rem;">Coba lagi dalam:</p>
+                <div id="lockout-timer"
+                    style="font-size: 2.5rem; font-weight: 700; font-family: 'Fira Code', monospace; color: var(--error-color);">
+                    05:00</div>
+            </div>
+        </div>
+    </div>
+    <script>
+        const ADMIN_KEY = 'ekskul_admin_data';
+        const LOGIN_ATTEMPTS_KEY = 'admin_login_attempts';
+        const MAX_ATTEMPTS = 3;
+        const LOCKOUT_DURATION = 5 * 60 * 1000; // 5 minutes in milliseconds
+
+        const adminData = localStorage.getItem(ADMIN_KEY);
+        if (adminData) {
+            window.location.href = '/admin/dashboard';
+        }
+
+        // Check if user is locked out
+        function checkLockout() {
+            const attemptsData = JSON.parse(localStorage.getItem(LOGIN_ATTEMPTS_KEY) || '{"count": 0, "lockoutUntil": null}');
+
+            if (attemptsData.lockoutUntil) {
+                const now = Date.now();
+                if (now < attemptsData.lockoutUntil) {
+                    showLockoutScreen(attemptsData.lockoutUntil);
+                    return true;
+                } else {
+                    // Lockout expired, reset
+                    localStorage.setItem(LOGIN_ATTEMPTS_KEY, JSON.stringify({ count: 0, lockoutUntil: null }));
+                }
+            }
+            return false;
+        }
+
+        function showLockoutScreen(lockoutUntil) {
+            document.querySelector('.student-wrapper').style.display = 'none';
+            document.getElementById('lockout-overlay').style.display = 'flex';
+
+            updateLockoutTimer(lockoutUntil);
+            const timerInterval = setInterval(() => {
+                const remaining = lockoutUntil - Date.now();
+                if (remaining <= 0) {
+                    clearInterval(timerInterval);
+                    localStorage.setItem(LOGIN_ATTEMPTS_KEY, JSON.stringify({ count: 0, lockoutUntil: null }));
+                    window.location.reload();
+                } else {
+                    updateLockoutTimer(lockoutUntil);
+                }
+            }, 1000);
+        }
+
+        function updateLockoutTimer(lockoutUntil) {
+            const remaining = Math.max(0, lockoutUntil - Date.now());
+            const minutes = Math.floor(remaining / 60000);
+            const seconds = Math.floor((remaining % 60000) / 1000);
+            document.getElementById('lockout-timer').textContent =
+                `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        }
+
+        function recordFailedAttempt() {
+            const attemptsData = JSON.parse(localStorage.getItem(LOGIN_ATTEMPTS_KEY) || '{"count": 0, "lockoutUntil": null}');
+            attemptsData.count += 1;
+
+            if (attemptsData.count >= MAX_ATTEMPTS) {
+                attemptsData.lockoutUntil = Date.now() + LOCKOUT_DURATION;
+                attemptsData.count = 0; // Reset count
+                localStorage.setItem(LOGIN_ATTEMPTS_KEY, JSON.stringify(attemptsData));
+                showLockoutScreen(attemptsData.lockoutUntil);
+            } else {
+                localStorage.setItem(LOGIN_ATTEMPTS_KEY, JSON.stringify(attemptsData));
+            }
+
+            return attemptsData.count;
+        }
+
+        function resetAttempts() {
+            localStorage.setItem(LOGIN_ATTEMPTS_KEY, JSON.stringify({ count: 0, lockoutUntil: null }));
+        }
+
+        // Check lockout on page load
+        checkLockout();
+
+        document.getElementById('login-form').addEventListener('submit', async function (e) {
+            e.preventDefault();
+
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value;
+            const errorDiv = document.getElementById('error-message');
+            const btnLogin = document.getElementById('btn-login');
+
+            errorDiv.textContent = '';
+            errorDiv.style.display = 'none';
+
+            if (!username || !password) {
+                errorDiv.textContent = 'Username dan password harus diisi';
+                errorDiv.style.display = 'block';
+                return;
+            }
+
+            btnLogin.classList.add('loading');
+            btnLogin.disabled = true;
+
+            try {
+                const response = await fetch('/api/admin/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    resetAttempts();
+                    localStorage.setItem(ADMIN_KEY, JSON.stringify(result.data));
+                    window.location.href = '/admin/dashboard';
+                } else {
+                    const attemptsData = JSON.parse(localStorage.getItem(LOGIN_ATTEMPTS_KEY) || '{"count": 0, "lockoutUntil": null}');
+                    const currentAttempts = recordFailedAttempt();
+                    const remainingAttempts = MAX_ATTEMPTS - currentAttempts;
+
+                    if (remainingAttempts > 0) {
+                        errorDiv.textContent = `${result.message}. Sisa percobaan: ${remainingAttempts}`;
+                        errorDiv.style.display = 'block';
+                    }
+                }
+            } catch (error) {
+                errorDiv.textContent = 'Terjadi kesalahan koneksi';
+                errorDiv.style.display = 'block';
+            } finally {
+                btnLogin.classList.remove('loading');
+                btnLogin.disabled = false;
+            }
+        });
+    </script>
+</body>
+
+</html>

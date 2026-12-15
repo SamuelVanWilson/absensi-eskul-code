@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Absensi Ekskul Coding</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fira+Code:wght@400;500&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css?v=3">
+    <style>
+        .fullscreen-overlay {
+            position: fixed;
+            inset: 0;   
+            background: #0a0a0f;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease
+        }
+
+        .fullscreen-overlay.active {
+            opacity: 1;
+            visibility: visible
+        }
+
+        .fullscreen-title {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 2rem;
+            color: white;
+            display: flex;
+            align-items: center;
+            gap: 1rem
+        }
+
+        .fullscreen-qr-container {
+            background: white;
+            padding: 2rem;
+            border-radius: 24px;
+            box-shadow: 0 0 100px rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center
+        }
+
+        .fullscreen-qr-container canvas,
+        .fullscreen-qr-container img {
+            display: block !important;
+            margin: 0 auto !important
+        }
+
+        .fullscreen-url {
+            margin-top: 2rem;
+            font-family: 'Fira Code', monospace;
+            font-size: 1.5rem;
+            color: rgba(255, 255, 255, 0.7);
+            background: rgba(255, 255, 255, 0.1);
+            padding: 1rem 2rem;
+            border-radius: 12px
+        }
+
+        .fullscreen-hint {
+            position: absolute;
+            bottom: 2rem;
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 1rem
+        }
+
+        .fullscreen-close {
+            position: absolute;
+            top: 2rem;
+            right: 2rem;
+            width: 50px;
+            height: 50px;
+            border: none;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            font-size: 1.5rem;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: all 0.3s ease
+        }
+
+        .fullscreen-close:hover {
+            background: rgba(255, 255, 255, 0.2)
+        }
+
+        .qr-container {
+            width: fit-content;
+            height: fit-content;
+            display: block;
+            margin: 0 auto 1rem
+        }
+
+        .qr-container canvas,
+        .qr-container img {
+            width: 200px !important;
+            height: 200px !important;
+            max-width: 200px !important;
+            max-height: 200px !important
+        }
+
+        .admin-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem
+        }
+
+        .admin-name {
+            font-size: 0.9rem;
+            color: var(--text-secondary)
+        }
+
+        .btn-logout {
+            padding: 0.5rem 1rem;
+            font-size: 0.875rem;
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid var(--error-color);
+            color: var(--error-color);
+            border-radius: 8px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            min-height: 42px;
+            /* Match timer height */
+            transition: var(--transition);
+        }
+
+        .btn-logout:hover {
+            background: var(--error-color);
+            color: white;
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+        }
+
+        .server-timer {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.35rem 1rem;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            min-height: 42px;
+        }
+
+        .server-timer.warning {
+            background: rgba(239, 68, 68, 0.1);
+            border-color: var(--error-color);
+            animation: pulse 2s infinite;
+        }
+
+        .timer-text {
+            font-family: 'Fira Code', monospace;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .btn-timer-settings {
+            padding: 0.2rem;
+            background: transparent;
+            border: 0px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-radius: 8px;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-timer-settings:hover {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: var(--primary-color);
+            color: var(--primary-color);
+        }
+
+        .search-container {
+            position: relative;
+            flex: 1;
+            max-width: 300px;
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            pointer-events: none;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 0.75rem 1rem 0.75rem 2.75rem;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            color: var(--text-primary);
+            font-size: 0.875rem;
+            transition: var(--transition);
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .search-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        /* Date picker white icon */
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            filter: invert(1);
+            cursor: pointer;
+        }
+
+        /* Attendance table max height */
+        .attendance-section .table-wrapper {
+            max-height: 500px;
+            overflow-y: auto;
+        }
+
+        /* Manajemen Siswa spacing */
+        .col-span-full .section-header {
+            margin-bottom: 2rem !important;
+        }
+
+        .pagination {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            margin-top: 1.5rem;
+            padding: 1rem;
+        }
+
+        .pagination-info {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+            margin-right: 1rem;
+        }
+
+        .pagination-btn {
+            padding: 0.5rem 0.75rem;
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-radius: 8px;
+            transition: var(--transition);
+            font-size: 0.875rem;
+            min-width: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .pagination-btn:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: var(--primary-color);
+            color: var(--primary-color);
+        }
+
+        .pagination-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        .pagination-btn.active {
+            background: var(--primary-color);
+            border-color: var(--primary-color);
+            color: #000;
+            font-weight: 600;
+        }
+
+        @media (max-width: 768px) {
+            .search-container {
+                max-width: 100%;
+            }
+
+            .pagination {
+                flex-wrap: wrap;
+            }
+
+            .pagination-info {
+                width: 100%;
+                text-align: center;
+                margin: 0 0 0.5rem 0;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <div class="logo">
+                    <div class="logo-icon"><img src="/static/assets/logo.webp" alt=""></div>
+                    <div class="logo-text">Ekskul<span>Coding</span></div>
+                </div>
+                <div class="btn admin-info">
+                    <div class="server-timer" id="server-timer">
+                        <span class="live-dot"></span>
+                        <span>Server: <span class="timer-text" id="timer-display">--:--:--</span></span>
+                        <button class="btn-timer-settings" id="timer-settings-btn" title="Pengaturan Waktu">
+                            <span id="settings-icon"></span>
+                        </button>
+                    </div>
+                    <button class="btn btn-logout" id="logout-btn">Logout</button>
+                </div>
+            </div>
+        </div>
+    </header>
+    <main class="admin-wrapper">
+        <div class="container">
+            <div class="dashboard-grid">
+                <div class="glass-card qr-section fade-in">
+                    <h2 class="qr-title">Scan untuk Absen</h2>
+                    <div class="qr-container" id="qrcode"></div>
+                    <div class="qr-url" id="qr-url">Loading...</div><button class="btn btn-primary" id="fullscreen-btn"
+                        style="margin-top: 1rem; width: 100%;">Fullscreen untuk Proyektor</button>
+                </div>
+                <div class="glass-card attendance-section fade-in">
+                    <div class="section-header">
+                        <h2 class="section-title">Kehadiran Hari Ini</h2>
+                        <div class="header-actions"><input type="date" class="date-picker" id="date-filter"><button
+                                class="btn btn-secondary btn-icon" id="refresh-btn" title="Refresh"><span
+                                    id="refresh-icon-1"></span></button><button class="btn btn-success"
+                                id="export-btn"><span id="download-icon"></span> Export Excel</button></div>
+                    </div>
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-number" id="total-hadir">0</div>
+                            <div class="stat-label">Hadir Hari Ini</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-number" id="total-siswa">0</div>
+                            <div class="stat-label">Total Siswa</div>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>No</th>
+                                    <th>Nama</th>
+                                    <th>Kelas</th>
+                                    <th>Waktu Absen</th>
+                                </tr>
+                            </thead>
+                            <tbody id="attendance-list">
+                                <tr>
+                                    <td colspan="4" class="empty-state">
+                                        <div class="spinner"></div>
+                                        <p>Memuat data...</p>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="glass-card fade-in col-span-full" style="animation-delay: 0.2s;">
+                    <div class="section-header">
+                        <h2 class="section-title">Manajemen Siswa</h2>
+                        <div class="header-actions">
+                            <div class="search-container">
+                                <span class="search-icon" id="search-icon"></span>
+                                <input type="text" class="search-input" id="student-search"
+                                    placeholder="Cari nama atau kelas...">
+                            </div>
+                            <button class="btn btn-secondary btn-icon" id="refresh-students-btn" title="Refresh"><span
+                                    id="refresh-icon-2"></span></button>
+                        </div>
+                    </div>
+                    <div class="table-wrapper">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>No</th>
+                                    <th>Nama</th>
+                                    <th>Kelas</th>
+                                    <th>Tanggal Daftar</th>
+                                    <th>Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="students-list">
+                                <tr>
+                                    <td colspan="5" class="empty-state">
+                                        <div class="spinner"></div>
+                                        <p>Memuat data...</p>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div class="pagination" id="students-pagination">
+                            <span class="pagination-info" id="pagination-info">Menampilkan 0-0 dari 0 siswa</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+    <div class="fullscreen-overlay" id="fullscreen-overlay"><button class="fullscreen-close"
+            id="fullscreen-close">✕</button>
+        <div class="fullscreen-title">Scan untuk Absen</div>
+        <div class="fullscreen-qr-container" id="fullscreen-qr"></div>
+        <div class="fullscreen-url" id="fullscreen-url">Loading...</div>
+        <div class="fullscreen-hint">Tekan ESC atau klik ✕ untuk keluar</div>
+    </div>
+    <div class="modal-overlay" id="export-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">📥 Export Data Kehadiran</h3><button class="modal-close"
+                    id="modal-close">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group"><label class="form-label">Tanggal Mulai</label><input type="date"
+                        class="form-input" id="export-start-date"></div>
+                <div class="form-group"><label class="form-label">Tanggal Akhir</label><input type="date"
+                        class="form-input" id="export-end-date"></div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-secondary" id="modal-cancel">Batal</button><button
+                    class="btn btn-success" id="modal-export">Download Excel</button></div>
+        </div>
+    </div>
+    <div class="modal-overlay" id="delete-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">⚠️ Konfirmasi Hapus Siswa</h3><button class="modal-close"
+                    id="delete-modal-close">✕</button>
+            </div>
+            <div class="modal-body">
+                <p style="margin-bottom: 1rem;">Anda yakin ingin menghapus siswa:</p>
+                <p style="font-weight: 600; font-size: 1.1rem; margin-bottom: 1rem;" id="delete-student-name"></p>
+                <p style="color: var(--error-color); font-size: 0.9rem;">⚠️ Semua data kehadiran siswa ini akan terhapus
+                    secara permanen!</p>
+            </div>
+            <div class="modal-footer"><button class="btn btn-secondary" id="delete-cancel">Batal</button><button
+                    class="btn" id="delete-confirm" style="background: var(--error-color); color: white;">Hapus</button>
+            </div>
+        </div>
+    </div>
+    <div class="modal-overlay" id="timer-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">⏰ Pengaturan Waktu Server</h3><button class="modal-close"
+                    id="timer-modal-close">✕</button>
+            </div>
+            <div class="modal-body">
+                <p style="margin-bottom: 1rem; color: var(--text-secondary);">Pilih durasi sebelum server otomatis mati:
+                </p>
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; margin-bottom: 1rem;">
+                    <button class="btn btn-secondary timer-preset" data-minutes="60">1 Jam</button>
+                    <button class="btn btn-secondary timer-preset" data-minutes="120">2 Jam</button>
+                    <button class="btn btn-secondary timer-preset" data-minutes="180">3 Jam</button>
+                    <button class="btn btn-secondary timer-preset" data-minutes="360">6 Jam</button>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Atau atur custom (menit):</label>
+                    <input type="number" class="form-input" id="custom-timer-input" placeholder="Contoh: 90" min="10"
+                        max="1440">
+                    <small style="color: var(--text-muted); font-size: 0.75rem;">Min: 10 menit, Max: 24 jam (1440
+                        menit)</small>
+                </div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-secondary" id="timer-cancel">Batal</button><button
+                    class="btn btn-primary" id="timer-save">Simpan</button></div>
+        </div>
+    </div>
+    <script src="/static/js/qrcode.min.js?v=3"></script>
+    <script src="/static/js/icons.js?v=3"></script>
+    <script>
+        const ADMIN_KEY = 'ekskul_admin_data';
+        const adminData = localStorage.getItem(ADMIN_KEY);
+        if (!adminData) {
+            window.location.href = '/admin';
+        }
+        document.getElementById('logout-btn').addEventListener('click', () => {
+            localStorage.removeItem(ADMIN_KEY);
+            window.location.href = '/admin';
+        });
+    </script>
+    <script src="/static/js/admin.js?v=3"></script>
+</body>
+
+</html>
